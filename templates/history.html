@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fleet Status Report</title>
+    <style>
+        body { background: #0d0d0d; color: white; font-family: 'Segoe UI', sans-serif; padding: 20px; text-align: center; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        h1 { color: #00e5ff; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 5px; }
+        p { color: #888; margin-bottom: 40px; }
+
+        .back-btn { position: absolute; top: 20px; left: 20px; color: #888; text-decoration: none; border: 1px solid #444; padding: 8px 20px; border-radius: 5px; transition: 0.3s; }
+        .back-btn:hover { background: #333; color: white; border-color: white; }
+
+        /* TABLE STYLES */
+        .fleet-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 15px; /* Spacing between rows */
+        }
+
+        .fleet-table th {
+            color: #888;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            padding: 10px;
+            text-align: left;
+        }
+
+        /* ROW CARD STYLE */
+        .worker-row {
+            background: #1f1f1f;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .worker-row td {
+            padding: 20px;
+            border-top: 1px solid #333;
+            border-bottom: 1px solid #333;
+        }
+
+        .worker-row td:first-child {
+            border-left: 1px solid #333;
+            border-top-left-radius: 10px;
+            border-bottom-left-radius: 10px;
+        }
+
+        .worker-row td:last-child {
+            border-right: 1px solid #333;
+            border-top-right-radius: 10px;
+            border-bottom-right-radius: 10px;
+        }
+
+        /* ANIMATIONS & HOVER */
+        .worker-row:hover {
+            transform: scale(1.02); /* Slight pop out */
+            background: #252525;
+            box-shadow: 0 5px 15px rgba(0, 229, 255, 0.15);
+            border-color: #00e5ff;
+        }
+
+        .worker-row:hover td { border-color: #00e5ff; }
+
+        /* STATUS BADGES */
+        .badge {
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.85em;
+            letter-spacing: 1px;
+            display: inline-block;
+        }
+
+        /* ACTION COLORS */
+        .action-replace { background: rgba(255, 23, 68, 0.2); color: #ff1744; border: 1px solid #ff1744; animation: pulse 1.5s infinite; }
+        .action-backup { background: rgba(255, 145, 0, 0.2); color: #ff9100; border: 1px solid #ff9100; }
+        .action-duty { background: rgba(0, 230, 118, 0.2); color: #00e676; border: 1px solid #00e676; }
+
+        /* TEXT HIGHLIGHTS */
+        .w-id { font-size: 1.2em; font-weight: bold; color: white; }
+        .val-high { color: #ff1744; font-weight: bold; }
+        .val-norm { color: #ccc; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-btn">← Back to Dashboard</a>
+    
+    <div class="container">
+        <h1>Fleet Status Report</h1>
+        <p>Manager Overview: Click any row to view full analysis.</p>
+
+        <div id="loading" style="margin-top:50px;">Analyzing Dataset...</div>
+
+        <table class="fleet-table">
+            <thead>
+                <tr>
+                    <th>Worker ID</th>
+                    <th>Last Active</th>
+                    <th>Max Gas Exposure</th>
+                    <th>Avg Temp</th>
+                    <th>Current Status</th>
+                    <th>Manager Action</th>
+                </tr>
+            </thead>
+            <tbody id="fleetBody">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function loadFleetSummary() {
+            try {
+                // This calls the NEW function in your server.py
+                const response = await fetch('/api/get_fleet_summary');
+                const fleet = await response.json();
+                
+                document.getElementById('loading').style.display = 'none';
+                const tableBody = document.getElementById('fleetBody');
+
+                if(fleet.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px;">No data archives found.</td></tr>';
+                    return;
+                }
+
+                fleet.forEach(worker => {
+                    const tr = document.createElement('tr');
+                    tr.className = "worker-row";
+                    
+                    // Click entire row to go to details
+                    tr.onclick = function() {
+                        window.location.href = `/worker/${worker.id}`;
+                    };
+
+                    // Determine Badge Styles
+                    let actionClass = "action-duty";
+                    if (worker.action === "REPLACE NOW") actionClass = "action-replace";
+                    if (worker.action === "PREPARE BACKUP") actionClass = "action-backup";
+
+                    // Highlight High Gas
+                    let gasColor = (worker.max_gas > 1000) ? "val-high" : "val-norm";
+
+                    tr.innerHTML = `
+                        <td><div class="w-id">${worker.id}</div></td>
+                        <td style="color:#888; font-size:0.9em;">${worker.last_seen}</td>
+                        <td class="${gasColor}">${worker.max_gas} PPM</td>
+                        <td class="val-norm">${worker.avg_temp}°C</td>
+                        <td style="color:#aaa;">${worker.status}</td>
+                        <td><span class="badge ${actionClass}">${worker.action}</span></td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+            } catch (error) {
+                console.error("Error:", error);
+                document.getElementById('loading').innerText = "Error loading database. Make sure server.py is running.";
+            }
+        }
+
+        loadFleetSummary();
+    </script>
+</body>
+</html>
